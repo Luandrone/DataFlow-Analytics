@@ -12,3 +12,6 @@ __pycache__/
 data/raw/
 data/processed/
 data/curated/
+
+# Arquivos temporários do VS Code
+**/tempCodeRunnerFile.py
