@@ -1,0 +1,150 @@
+
+import json
+import sys
+import tempfile
+import unittest
+
+from pathlib import Path
+
+import pandas as pd
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(PROJECT_ROOT / "src"))
+
+from transformation.movie_transformer import MovieTransformer
+
+
+class TestMovieTransformer(unittest.TestCase):
+
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+
+        self.base_dir = Path(self.temp_dir.name)
+        self.input_dir = self.base_dir / "raw"
+        self.output_dir = self.base_dir / "processed"
+
+        self.input_dir.mkdir()
+
+        movies = [
+            {
+                "id": 101,
+                "title": " Filme de Aventura ",
+                "original_title": "Adventure Movie",
+                "overview": "Uma aventura.",
+                "release_date": "2025-01-10",
+                "popularity": 120.5,
+                "vote_average": 8.2,
+                "vote_count": 100,
+                "original_language": "en",
+                "genre_ids": [28, 12],
+                "adult": False,
+                "video": False
+            },
+            {
+                "id": 101,
+                "title": "Filme de Aventura",
+                "original_title": "Adventure Movie",
+                "overview": "Uma aventura.",
+                "release_date": "2025-01-10",
+                "popularity": 120.5,
+                "vote_average": 8.2,
+                "vote_count": 100,
+                "original_language": "en",
+                "genre_ids": [28, 12],
+                "adult": False,
+                "video": False
+            },
+            {
+                "id": 102,
+                "title": "Drama Exemplo",
+                "original_title": "Example Drama",
+                "overview": None,
+                "release_date": "",
+                "popularity": 50.0,
+                "vote_average": 7.5,
+                "vote_count": 80,
+                "original_language": "pt",
+                "genre_ids": [18],
+                "adult": False,
+                "video": False
+            },
+            {
+                "title": "Registro sem identificador",
+                "original_title": "Missing ID",
+                "genre_ids": []
+            }
+        ]
+
+        raw_response = {
+            "page": 1,
+            "results": movies,
+            "total_pages": 1,
+            "total_results": 4
+        }
+
+        with (self.input_dir / "page_001.json").open(
+            "w",
+            encoding="utf-8"
+        ) as file:
+            json.dump(
+                raw_response,
+                file,
+                ensure_ascii=False
+            )
+
+    def tearDown(self):
+        self.temp_dir.cleanup()
+
+    def test_transforms_and_saves_movies(self):
+        transformer = MovieTransformer(
+            output_dir=self.output_dir
+        )
+
+        result = transformer.transform_directory(
+            self.input_dir
+        )
+
+        self.assertEqual(result["raw_records"], 4)
+        self.assertEqual(result["processed_records"], 2)
+        self.assertEqual(result["invalid_records_removed"], 1)
+        self.assertEqual(result["duplicate_records_removed"], 1)
+
+        output_file = (
+            self.output_dir
+            / self.input_dir.name
+            / "popular_movies.csv"
+        )
+
+        self.assertTrue(output_file.exists())
+
+        df = pd.read_csv(output_file)
+
+        self.assertEqual(len(df), 2)
+        self.assertEqual(df["id"].nunique(), 2)
+        self.assertEqual(
+            df.loc[0, "title"],
+            "Filme de Aventura"
+        )
+        self.assertEqual(
+            df.loc[0, "genre_ids"],
+            "[28, 12]"
+        )
+
+        self.assertTrue(
+            pd.isna(df.loc[1, "release_date"])
+        )
+
+    def test_rejects_empty_input_directory(self):
+        empty_dir = self.base_dir / "empty"
+        empty_dir.mkdir()
+
+        transformer = MovieTransformer(
+            output_dir=self.output_dir
+        )
+
+        with self.assertRaises(FileNotFoundError):
+            transformer.transform_directory(empty_dir)
+
+
+if __name__ == "__main__":
+    unittest.main()
