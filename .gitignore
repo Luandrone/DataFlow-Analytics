@@ -1,0 +1,14 @@
+# Ambiente virtual
+.venv/
+
+# Credenciais
+.env
+
+# Cache Python
+__pycache__/
+*.pyc
+
+# Dados locais
+data/raw/
+data/processed/
+data/curated/
