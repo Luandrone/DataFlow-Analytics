@@ -63,7 +63,7 @@ def main():
             result = loader.load_csv(csv_file)
             
             print("\nCarga finalizada com sucesso!")
-            print(f"Regsitros enviados: {result['records_loaded']}")
+            print(f"Registros enviados: {result['records_loaded']}")
             print(f"Linhas afetadas: {result['affected_rows']}")
             print(
                   "Total de filmes na tabelas: "
