@@ -60,7 +60,7 @@ class MovieLoader:
                   vote_average = incoming.vote_average,
                   vote_count = incoming.vote_count,
                   original_language = incoming.original_language,
-                  genre_ids = incomnig.genre_ids,
+                  genre_ids = incoming.genre_ids,
                   adult = incoming.adult,
                   video = incoming.video
                   
@@ -215,7 +215,7 @@ class MovieLoader:
                   
                   return {
                         "records_loaded": len(records),
-                        "affected_rows": table_total_records,
+                        "affected_rows": affected_rows,
                         "table_total_records": table_total_records,
                         "csv_file": str(csv_path)
                   }
