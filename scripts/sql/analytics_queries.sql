@@ -62,7 +62,7 @@ SELECT
       m.id,
       m.title,
       g.genre_id
-FROM movies AS mais
+FROM movies AS m
 JOIN JSON_TABLE(
       m.genre_ids,
       '$[*]' COLUMNS (
