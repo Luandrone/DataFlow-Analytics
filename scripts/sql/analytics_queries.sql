@@ -95,40 +95,41 @@ SELECT
       SUM(vote_average IS NULL) AS missing_ratings
 FROM movies;
 
-CREATE OR REPLACE VIEW vw_movie_genres AS 
+-- 10. View: relacionamento entre filmes e gêneros
+CREATE OR REPLACE VIEW vw_movie_genres AS
 SELECT
-      m.id AS movie_id,
-      m.title,
-      g.genre_id,
-      m.vote_average
-FROM movies AS mais
+    m.id AS movie_id,
+    m.title,
+    g.genre_id,
+    m.vote_average
+FROM movies AS m
 JOIN JSON_TABLE(
-      COALESCE(m.genre_ids, JSON_ARRAY()),
-      '$[*]' COLUMNS (
-            genre_id INT PATH '$'
-      )
+    COALESCE(m.genre_ids, JSON_ARRAY()),
+    '$[*]' COLUMNS (
+        genre_id INT PATH '$'
+    )
 ) AS g ON TRUE;
 
 -- Consultar filmes e seus gêneros
 SELECT *
-FROM vw_movies_genres
+FROM vw_movie_genres
 ORDER BY title
 LIMIT 20;
 
--- 11. View: indicadores de filmes por genero
 
-CREATE OR REPLACE VIEW vw_genre_analytics AS 
+-- 11. View: indicadores de filmes por gênero
+CREATE OR REPLACE VIEW vw_genre_analytics AS
 SELECT
-      genre_id
-      COUNT(DISTINCT movie_id) AS total_movies,
-      ROUND(AVG(vote_average), 2) AS average_rating
+    genre_id,
+    COUNT(DISTINCT movie_id) AS total_movies,
+    ROUND(AVG(vote_average), 2) AS average_rating
 FROM vw_movie_genres
 GROUP BY genre_id;
 
--- Consultar os indicadores por genero
+-- Consultar os indicadores por gênero
 SELECT
-      genre_id,
-      total_movies,
-      average_rating
+    genre_id,
+    total_movies,
+    average_rating
 FROM vw_genre_analytics
 ORDER BY total_movies DESC;
