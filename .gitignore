@@ -15,3 +15,5 @@ data/curated/
 
 # Arquivos temporários do VS Code
 **/tempCodeRunnerFile.py
+# Logs do pipeline
+logs/
