@@ -8,7 +8,7 @@ from unittest.mock import patch
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT / "scripts"))
 
-import run_pipeline
+from scripts import run_pipeline
 
 
 class TestRunPipeline(unittest.TestCase):

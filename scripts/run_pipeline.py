@@ -113,7 +113,7 @@ def run_pipeline(max_pages=3, language="pt-BR"):
             "extraction": extraction_result,
             "transformation": transformation_result,
             "loading": loading_result,
-            "elapsed-seconds": elapsed_time
+            "elapsed_seconds": elapsed_time
       }
       
 def main():
