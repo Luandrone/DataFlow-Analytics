@@ -52,6 +52,69 @@ class MovieTransformer:
                   if output_dir
                   else project_root / "data" / "processed" / "tmdb" / "popular_movies"
             )
+            
+      def _convert_numeric_column(
+            self,
+            df,
+            column,
+            dtype,
+            minimum=None,
+            maximum=None,
+            integer=False
+      ):
+            """Converte e valida uma coluna numérica."""
+            
+            raw_values = df[column]
+            
+            blank_values = (
+                  raw_values.astype("string")
+                  .str.strip()
+                  .eq("")
+                  .fillna(False)
+            )
+            
+            normalized_values = raw_values.mask(
+                  blank_values,
+                  pd.NA
+            )
+            
+            numeric_values = pd.to_numeric(
+                  normalized_values,
+                  errors="coerce"
+            )
+            
+            invalid_mask = (
+                  normalized_values.notna()
+                  & numeric_values.isna()
+            )
+            
+            if integer:
+                  non_integer_mask = (
+                        numeric_values.notna()
+                        & numeric_values.mod(1).ne(0)
+                  )
+                  
+                  invalid_mask |= non_integer_mask
+            
+            if minimum is not None:
+                  invalid_mask |= (
+                        numeric_values.notna()
+                        & numeric_values.lt(minimum)
+                  )
+            
+            if maximum is not None:
+                  invalid_mask |= (
+                        numeric_values.notna()
+                        & numeric_values.gt(maximum)
+                  )
+            
+            df[column] = (
+                  numeric_values
+                  .mask(invalid_mask)
+                  .astype(dtype)
+            )
+            
+            return int(invalid_mask.sum())
       
       def transform_directory(self, input_dir):
             """
@@ -133,26 +196,67 @@ class MovieTransformer:
                   )
             
             # 4. Conversão dos campos numéricos
+            invalid_numeric_values = {}
+            
             for column in self.INTEGER_COLUMNS:
-                  df[column] = pd.to_numeric(
-                        df[column],
-                        errors="coerce"
-                  ).astype("Int64")
+                  minimum = 1 if column == "id" else 0
+                  
+                  invalid_numeric_values[column] = (
+                        self._convert_numeric_column(
+                              df=df,
+                              column=column,
+                              dtype="Int64",
+                              minimum=minimum,
+                              integer=True
+                        )
+                  )
             
             for column in self.FLOAT_COLUMNS:
-                  df[column] = pd.to_numeric(
-                        df[column],
-                        errors="coerce"
-                  ).astype("Float64")
+                  maximum = 10 if column == "vote_average" else None
+                  
+                  invalid_numeric_values[column] = (
+                        self._convert_numeric_column(
+                              df=df,
+                              column=column,
+                              dtype="Float64",
+                              minimum=0,
+                              maximum=maximum
+                        )
+                  )
+            
+            invalid_numeric_values = {
+                  column:count
+                  for column, count in invalid_numeric_values.items()
+                  if count > 0
+            }
             
             # 5. Padronização das datas
-            dates = pd.to_datetime(
-                  df["release_date"],
+            date_values = (
+                  df["release_date"]
+                  .astype("string")
+                  .str.strip()
+                  .replace("", pd.NA)
+            )
+            
+            parsed_dates = pd.to_datetime(
+                  date_values,
                   format="%Y-%m-%d",
                   errors="coerce"
             )
             
-            df["release_date"] = dates.dt.strftime("%Y-%m-%d")
+            invalid_date_mask = (
+                  date_values.notna()
+                  & parsed_dates.isna()
+            )
+            
+            invalid_date_count = int(invalid_date_mask.sum())
+            
+            invalid_dates = {}
+            
+            if invalid_date_count > 0:
+                  invalid_dates["release_date"] = invalid_date_count
+            
+            df["release_date"] = parsed_dates.dt.strftime("%Y-%m-%d")
             
             # 6. Normalização dos gêneros para armazemamento em CSV
             def serialize_genres(value):
@@ -224,6 +328,8 @@ class MovieTransformer:
                   "invalid_records_removed": invalid_records_removed,
                   "duplicate_records_removed": duplicate_records_removed,
                   "missing_values": missing_values,
+                  "invalid_numeric_values": invalid_numeric_values,
+                  "invalid_dates": invalid_dates,
                   "output_file": str(output_file)
             }
             

@@ -91,6 +91,39 @@ class TestMovieTransformer(unittest.TestCase):
                 file,
                 ensure_ascii=False
             )
+    
+    def test_removes_movies_with_invalid_ids(self):
+        input_file = self.input_dir / "page_001.json"
+
+        with input_file.open("r", encoding="utf-8") as file:
+            page_data = json.load(file)
+
+        page_data["results"][0]["id"] = 0
+
+        with input_file.open("w", encoding="utf-8") as file:
+            json.dump(page_data, file, ensure_ascii=False)
+
+        transformer = MovieTransformer(output_dir=self.output_dir)
+
+        result = transformer.transform_directory(self.input_dir)
+
+        self.assertEqual(
+            result["invalid_numeric_values"],
+            {"id": 1}
+        )
+
+        self.assertEqual(result["invalid_records_removed"], 2)
+
+        output_file = (
+            self.output_dir
+            / self.input_dir.name
+            / "popular_movies.csv"
+        )
+
+        df = pd.read_csv(output_file)
+
+        self.assertNotIn(0, df["id"].tolist())
+        self.assertEqual(set(df["id"].tolist()), {101, 102})
 
     def tearDown(self):
         self.temp_dir.cleanup()
@@ -132,6 +165,71 @@ class TestMovieTransformer(unittest.TestCase):
 
         self.assertTrue(
             pd.isna(df.loc[1, "release_date"])
+        )
+        
+    def test_reports_invalid_optional_numeric_values(self):
+        input_file = self.input_dir / "page_001.json"
+
+        with input_file.open("r", encoding="utf-8") as file:
+            page_data = json.load(file)
+
+        movie = page_data["results"][2]
+        movie["popularity"] = -2.0
+        movie["vote_average"] = 11.5
+        movie["vote_count"] = -5
+
+        with input_file.open("w", encoding="utf-8") as file:
+            json.dump(page_data, file, ensure_ascii=False)
+
+        transformer = MovieTransformer(output_dir=self.output_dir)
+
+        result = transformer.transform_directory(self.input_dir)
+
+        self.assertEqual(
+            result["invalid_numeric_values"],
+            {
+                "vote_count": 1,
+                "popularity": 1,
+                "vote_average": 1
+            }
+        )
+
+        output_file = (
+            self.output_dir
+            / self.input_dir.name
+            / "popular_movies.csv"
+        )
+
+        df = pd.read_csv(output_file)
+        movie_102 = df.loc[df["id"] == 102].iloc[0]
+
+        self.assertTrue(pd.isna(movie_102["popularity"]))
+        self.assertTrue(pd.isna(movie_102["vote_average"]))
+        self.assertTrue(pd.isna(movie_102["vote_count"]))
+        
+    def test_reports_invalid_release_dates(self):
+        input_file = self.input_dir / "page_001.json"
+
+        with input_file.open("r", encoding="utf-8") as file:
+            page_data = json.load(file)
+
+        page_data["results"][2]["release_date"] = "2025-13-40"
+
+        with input_file.open("w", encoding="utf-8") as file:
+            json.dump(page_data, file, ensure_ascii=False)
+
+        transformer = MovieTransformer(output_dir=self.output_dir)
+
+        result = transformer.transform_directory(self.input_dir)
+
+        self.assertEqual(
+            result["invalid_dates"],
+            {"release_date": 1}
+        )
+
+        self.assertEqual(
+            result["missing_values"]["release_date"],
+            1
         )
 
     def test_rejects_empty_input_directory(self):
