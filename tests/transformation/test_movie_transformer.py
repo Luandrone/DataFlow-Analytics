@@ -269,6 +269,67 @@ class TestMovieTransformer(unittest.TestCase):
 
         self.assertTrue(pd.isna(movie_102["genre_ids"]))
 
+    def test_accepts_empty_genre_ids(self):
+        input_file = self.input_dir / "page_001.json"
+
+        with input_file.open("r", encoding="utf-8") as file:
+            page_data = json.load(file)
+
+        page_data["results"][2]["genre_ids"] = []
+
+        with input_file.open("w", encoding="utf-8") as file:
+            json.dump(page_data, file, ensure_ascii=False)
+
+        transformer = MovieTransformer(output_dir=self.output_dir)
+
+        result = transformer.transform_directory(self.input_dir)
+
+        self.assertEqual(result["invalid_genres"], {})
+
+        output_file = (
+            self.output_dir
+            / self.input_dir.name
+            / "popular_movies.csv"
+        )
+
+        df = pd.read_csv(output_file)
+
+        movie_102 = df.loc[df["id"] == 102].iloc[0]
+
+        self.assertEqual(movie_102["genre_ids"], "[]")
+
+    def test_reports_non_list_genre_ids(self):
+        input_file = self.input_dir / "page_001.json"
+
+        with input_file.open("r", encoding="utf-8") as file:
+            page_data = json.load(file)
+
+        page_data["results"][2]["genre_ids"] = "18"
+
+        with input_file.open("w", encoding="utf-8") as file:
+            json.dump(page_data, file, ensure_ascii=False)
+
+        transformer = MovieTransformer(output_dir=self.output_dir)
+
+        result = transformer.transform_directory(self.input_dir)
+
+        self.assertEqual(
+            result["invalid_genres"],
+            {"genre_ids": 1}
+        )
+
+        output_file = (
+            self.output_dir
+            / self.input_dir.name
+            / "popular_movies.csv"
+        )
+
+        df = pd.read_csv(output_file)
+
+        movie_102 = df.loc[df["id"] == 102].iloc[0]
+
+        self.assertTrue(pd.isna(movie_102["genre_ids"]))
+
     def test_rejects_empty_input_directory(self):
         empty_dir = self.base_dir / "empty"
         empty_dir.mkdir()

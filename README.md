@@ -8,7 +8,7 @@ O projeto realiza a extração, transformação e carga de dados em um banco MyS
 
 - Extração de filmes populares pela API REST do TMDB.
 - Armazenamento dos dados brutos em arquivos JSON.
-- Limpeza, padronização e transformação com Pandas.
+- Limpeza, padronização e validação da qualidade dos dados com Pandas (valores numéricos, datas e gêneros).
 - Geração de arquivos CSV.
 - Carga e atualização de registros no MySQL.
 - Orquestração das etapas ETL por um único comando.
@@ -119,4 +119,4 @@ Execute os testes na raiz do projeto:
 python -m unittest discover -s tests -t . -v
 ```
 
-Na última validação, os **10 testes automatizados foram executados com sucesso**.
+O projeto possui **16 testes automatizados**, executados com sucesso localmente e pelo GitHub Actions.
